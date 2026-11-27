@@ -19,11 +19,14 @@ const LIMITS = [
 
 export const TOO_MANY = "Too many requests from your connection. Please wait a few minutes and try again.";
 
-/** A one-way hash of the visitor's IP address ("" when it is unknown). */
+/**
+ * A one-way hash of the visitor's IP address. Requests without an IP share
+ * one "unknown" fingerprint, so they are rate limited together instead of
+ * not at all.
+ */
 export async function visitorHash() {
   const list = await headers();
-  const ip = (list.get("x-forwarded-for") ?? "").split(",")[0].trim() || list.get("x-real-ip") || "";
-  if (!ip) return "";
+  const ip = (list.get("x-forwarded-for") ?? "").split(",")[0].trim() || list.get("x-real-ip") || "unknown";
   return createHash("sha256")
     .update(`${ip}|${process.env.PAYLOAD_SECRET ?? ""}`)
     .digest("hex")
@@ -59,5 +62,27 @@ export function overLookupLimit(hash: string, max = 60, windowMs = 60 * 1000) {
   recent.push(now);
   hits.set(hash, recent);
   if (hits.size > 5000) hits.clear(); // keep memory bounded
+  return recent.length > max;
+}
+
+/*
+ * Sign-in limiter for the CMS (login, forgot-password, reset-password), per
+ * visitor and per server instance. Payload already locks an account after
+ * 5 wrong passwords; this also stops one connection from trying many
+ * accounts, flooding "forgot password" emails or keeping admins locked out.
+ * Kept apart from the calendar counter so flooding one can't reset the other.
+ */
+export const AUTH_LIMIT = { max: 10, windowMs: 15 * 60 * 1000 };
+const authHits = new Map<string, number[]>();
+
+export function overAuthLimit(hash: string, now = Date.now()) {
+  const { max, windowMs } = AUTH_LIMIT;
+  const recent = (authHits.get(hash) ?? []).filter((time) => now - time < windowMs);
+  recent.push(now);
+  authHits.set(hash, recent);
+  if (authHits.size > 5000) {
+    // Forget only visitors whose attempts are all old, so active ones stay counted.
+    for (const [key, times] of authHits) if (now - times[times.length - 1] >= windowMs) authHits.delete(key);
+  }
   return recent.length > max;
 }

@@ -69,15 +69,20 @@ const allowedOrigins = [
 
 /*
  * The database connection is encrypted (TLS) unless it is on this computer.
- * With DATABASE_CA_CERT (Supabase > Database settings > SSL certificate) the
- * server's certificate is verified too.
+ * DATABASE_CA_CERT (Supabase > Database settings > SSL certificate) lets the
+ * server's certificate be verified too; it is required in production.
  */
 const isLocalDatabase = /@(localhost|127\.0\.0\.1)[:/]/.test(databaseUri);
-const databaseSsl = isLocalDatabase
-  ? undefined
-  : process.env.DATABASE_CA_CERT
-    ? { ca: process.env.DATABASE_CA_CERT.replace(/\\n/g, "\n") }
-    : { rejectUnauthorized: false };
+const databaseSsl = (() => {
+  if (isLocalDatabase || databaseUri.startsWith("file:")) return undefined;
+  if (process.env.DATABASE_CA_CERT) return { ca: process.env.DATABASE_CA_CERT.replace(/\\n/g, "\n") };
+  // Without the certificate anyone on the network path could pose as the
+  // database, so the live site refuses to start until it is set.
+  if (process.env.NODE_ENV === "production") {
+    throw new Error("DATABASE_CA_CERT is not set: add Supabase's SSL certificate (see .env.example).");
+  }
+  return { rejectUnauthorized: false };
+})();
 
 const db = databaseUri.startsWith("file:")
   ? sqliteAdapter({ client: { url: databaseUri } })

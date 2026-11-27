@@ -8,7 +8,7 @@ import { describe, expect, it } from "vitest";
 import { adminsOnly, adminsOrSelf, anyone, isAdminUser, publishedOrSignedIn, signedIn } from "@/cms/access";
 import { Users } from "@/cms/collections/Users";
 import { friendlyCollection } from "@/cms/friendly";
-import { overLookupLimit } from "@/lib/forms/rate-limit";
+import { AUTH_LIMIT, overAuthLimit, overLookupLimit } from "@/lib/forms/rate-limit";
 
 type AccessFn = (args: { req: PayloadRequest }) => unknown;
 const req = (user: unknown) => ({ req: { user } as PayloadRequest });
@@ -125,5 +125,24 @@ describe("calendar lookup limiter", () => {
 
   it("never limits unknown visitors (no IP)", () => {
     expect(overLookupLimit("", 0)).toBe(false);
+  });
+});
+
+describe("CMS sign-in limiter", () => {
+  it("allows a few attempts, blocks floods, and forgets them after the window", () => {
+    const visitor = `auth-${Math.random()}`;
+    const start = 1_000_000;
+    const results = Array.from({ length: AUTH_LIMIT.max + 2 }, (_, i) => overAuthLimit(visitor, start + i));
+    expect(results.filter(Boolean)).toHaveLength(2);
+    expect(results.slice(0, AUTH_LIMIT.max).every((blocked) => !blocked)).toBe(true);
+    expect(overAuthLimit(visitor, start + AUTH_LIMIT.windowMs + AUTH_LIMIT.max + 2)).toBe(false);
+  });
+
+  it("counts each visitor separately", () => {
+    const a = `auth-a-${Math.random()}`;
+    const b = `auth-b-${Math.random()}`;
+    for (let i = 0; i <= AUTH_LIMIT.max; i++) overAuthLimit(a, 5_000_000 + i);
+    expect(overAuthLimit(a, 5_000_100)).toBe(true);
+    expect(overAuthLimit(b, 5_000_100)).toBe(false);
   });
 });

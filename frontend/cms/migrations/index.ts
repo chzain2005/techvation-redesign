@@ -5,6 +5,7 @@ import * as migration_20261115_192134_form_inbox from './20261115_192134_form_in
 import * as migration_20261115_194102_email_alerts from './20261115_194102_email_alerts';
 import * as migration_20261115_212222_booking_slots from './20261115_212222_booking_slots';
 import * as migration_20261115_214319_rate_limit from './20261115_214319_rate_limit';
+import * as migration_20261127_120000_enable_rls from './20261127_120000_enable_rls';
 
 export const migrations = [
   {
@@ -41,5 +42,10 @@ export const migrations = [
     up: migration_20261115_214319_rate_limit.up,
     down: migration_20261115_214319_rate_limit.down,
     name: '20261115_214319_rate_limit'
+  },
+  {
+    up: migration_20261127_120000_enable_rls.up,
+    down: migration_20261127_120000_enable_rls.down,
+    name: '20261127_120000_enable_rls',
   },
 ];

@@ -3,7 +3,7 @@
  * (sent by lib/forms/alerts.ts). Edited under Settings → Email alerts.
  */
 import type { ArrayField, GlobalConfig } from "payload";
-import { signedIn } from "../access";
+import { adminsOnly, signedIn } from "../access";
 
 const emailList = (name: string, label: string, description: string): ArrayField => ({
   name,
@@ -22,7 +22,8 @@ export const Notifications: GlobalConfig = {
     description:
       "Get an email whenever someone sends a form on the website. Press Reply in that email to answer the visitor directly.",
   },
-  access: { read: signedIn, update: signedIn },
+  // Only admins choose where alerts (with visitors' details) are sent.
+  access: { read: signedIn, update: adminsOnly },
   fields: [
     {
       name: "enabled",

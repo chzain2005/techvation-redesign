@@ -89,6 +89,14 @@ describe("blog drafts", () => {
 });
 
 describe("editors", () => {
+  it("can read but not change who gets the email alerts (admins can)", async () => {
+    await expect(payload.findGlobal({ slug: "notifications", ...as(editor) })).resolves.toBeTruthy();
+    await expect(
+      payload.updateGlobal({ slug: "notifications", data: { recipients: [{ email: "me@evil.example" }] }, ...as(editor) }),
+    ).rejects.toThrow(/not allowed/i);
+    await expect(payload.updateGlobal({ slug: "notifications", data: { enabled: true }, ...as(admin) })).resolves.toBeTruthy();
+  });
+
   it("see only their own account", async () => {
     const { docs } = await payload.find({ collection: "users", ...as(editor) });
     expect(docs.map((u) => u.id)).toEqual([editor.id]);
