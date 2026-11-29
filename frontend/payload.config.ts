@@ -84,13 +84,20 @@ const databaseSsl = (() => {
   return { rejectUnauthorized: false };
 })();
 
+/*
+ * SSL options in the address itself (Supabase's copied address often ends in
+ * ?sslmode=require) would replace databaseSsl above and ignore the
+ * certificate, so they are removed and databaseSsl alone decides.
+ */
+const poolConnectionString = databaseUri.replace(/([?&])(sslmode|sslrootcert|sslcert|sslkey|uselibpqcompat)=[^&]*&?/gi, "$1").replace(/[?&]$/, "");
+
 const db = databaseUri.startsWith("file:")
   ? sqliteAdapter({ client: { url: databaseUri } })
   : postgresAdapter({
       // A few connections per server process: on Vercel many processes run at
       // once, and Supabase's pooler limits the total. Use Supabase's
       // "Transaction pooler" address (port 6543) in production.
-      pool: { connectionString: databaseUri, max: Number(process.env.DATABASE_POOL_MAX ?? 3), ssl: databaseSsl },
+      pool: { connectionString: poolConnectionString, max: Number(process.env.DATABASE_POOL_MAX ?? 3), ssl: databaseSsl },
       // Schema changes are applied by migrations in production
       // (npm run payload migrate); in development they are pushed directly.
       push: process.env.NODE_ENV !== "production",
