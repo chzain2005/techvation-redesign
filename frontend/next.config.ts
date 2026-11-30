@@ -19,6 +19,15 @@ const nextConfig: NextConfig = {
   cacheComponents: true,
   // Don't advertise the frameworks the site runs on.
   poweredByHeader: false,
+  images: {
+    // Images are sent as stored, not through Vercel's image optimizer
+    // (/_next/image). The optimizer has a monthly quota; once it ran out,
+    // Vercel answered "402 Payment required" and images vanished from the
+    // site. Image files are kept small instead: `npm run optimize-images`
+    // for /public, automatic resizing for CMS uploads (cms/collections/Media.ts).
+    // tests/unit/images.test.ts checks both. Do not turn this off.
+    unoptimized: true,
+  },
   async headers() {
     return [{ source: "/:path*", headers: securityHeaders }];
   },
